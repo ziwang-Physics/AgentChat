@@ -69,7 +69,7 @@ class ProviderError extends Error {
      * @param {string} opts.provider — provider key (gemini, chatgpt, etc.)
      */
     constructor(cause, opts = {}) {
-        const message = typeof cause === 'string' ? cause : (cause.message || 'Unknown error');
+        const message = typeof cause === 'string' ? cause : ((cause && cause.message) || 'Unknown error');
         super(message);
         this.name = 'ProviderError';
         this.originalName = (cause && cause.name) || 'Error';

@@ -382,6 +382,16 @@ test('v20: orchestrator — dead ts() removed, exception output carries primary_
         'exception branch missing primary_intended');
 });
 
+test('v20: errors — classifyError keeps fallback result when cause is undefined', () => {
+    const { classifyError } = require(AGENTCHAT_ROOT + '/skills/lib/errors');
+    const result = classifyError(undefined, 'unknown', 'gemini');
+    assert.strictEqual(result.success, false);
+    assert.strictEqual(result.reason, 'error');
+    assert.strictEqual(result.error_details.message, 'Unknown error');
+    assert.strictEqual(result.error_details.stage, 'unknown');
+    assert.strictEqual(result.error_details.provider, 'gemini');
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 (async () => {
