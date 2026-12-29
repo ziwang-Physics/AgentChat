@@ -4,5 +4,8 @@ node_modules/
 /tmp/
 
 *.jsonl
+quota-cooldowns.json
+skills/*/data/
+archive/**/data/
 __pycache__/
 /*.patch

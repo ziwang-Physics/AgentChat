@@ -1,256 +1,186 @@
-# AgentChat — Free WebSubAgent Workflow
+# AgentChat — Minimal WebSubAgent Bridge
 
-> Claude Code 接低价/免费API做决策分工，
-> Gemini/ChatGPT/Claude 等免费网页 AI 执行子任务。
+> 用本地已登录的调试 Chrome 桥接 **10 家免费网页 AI**，让 Claude Code / Antigravity / 命令行脚本以零 API 成本完成单问降级、多 AI 并发讨论与串行研究审校流水线。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org/)
-[![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/)
-[![Providers](https://img.shields.io/badge/Providers-8-orange.svg)](#-为什么用这个)
-[![Zero API Cost](https://img.shields.io/badge/Cost-$0-success.svg)](#-为什么用这个)
-[![Claude Code Ready](https://img.shields.io/badge/Claude_Code-Skill_Ready-8A2BE2.svg)](#-claude-code-integration)
-
-
-## 什么是 Free WebSubAgent ？
-
-- 🎭一套零成本的 Claude Code 技能套件，通过接管本地 Chrome 浏览器桥接 8 个免费网页 AI
-- 🛡支持串行降级（单模型自动切换）与并行编排（角色分工+证据仲裁)
-- 💸免费额度用尽后自动切换到下一个免费模型
-
-## 📂 Skills 概览
-
-| Skill | 类型 | 职责 | 何时用 |
-|-------|------|------|--------|
-| **AgentChat-OneWeb** | 串行降级链 | 1个ai，7个替补。只使用一个你最喜欢的ai，免费额度耗尽自动切换，8-Provider 自动 fallback |代码 + 多模态 |
-| **AgentChat-IndependentTasks** | 并行编排 | 一次性触发8个ai。默认触发4个，可根据任务数量指定，如16个独立任务让8个Web 端分别执行两个任务 |大量高独立性任务|
-| **AgentChat-WebSubAgent** | 串行管道 | 核心Skill（架构图如下），6 步 AI 管道：你的Agent规划→Kimi 搜索→Gemini 推理→Agent 合成→ChatGPT或Claude 审查 | 深度推理 + 质量审查 |
-
-## 🌐 赞助商 · IPWO 住宅代理
-
-<a href="https://www.ipwo.net/?ref=githubAgentChat"><img src="ipwo.png" alt="IPWO 住宅代理" width="100%"></a>
-
-网页 AI 对 IP 质量很敏感，机房 IP 容易触发风控或验证码。**IPWO 住宅代理**提供 195+ 个国家和地区的 9000 万+ 住宅 IP 资源，支持 HTTP(S) / SOCKS5 协议、国家及城市级定位和灵活会话配置，适用于海外 AI 服务访问、浏览器自动化、跨境开发及数据采集等场景。
-
-- 🔄 动态住宅 / 静态住宅 / 不限量住宅代理，动态 IP 支持**免费测试**
-- 💰 静态 IP 低至 **9.9 元/月/条**，9 折优惠码：**`0202`**
-
-👉 <a href="https://www.ipwo.net/?ref=githubAgentChat"><ins>前往 IPWO 官网免费测试</ins></a>
+[![Providers](https://img.shields.io/badge/Providers-10-orange.svg)](#-支持的-10-家网页-ai)
+[![Zero API Cost](https://img.shields.io/badge/Cost-$0-success.svg)](#-核心特性)
 
 ---
 
-## 🏗️ Architecture
+## 核心特性
+
+- **极简架构**：`skills/` 核心生产代码仅 **8 个文件（~1,800 行）**，10 家提供商集中在单源配置 `skills/lib/providers.js`，`WebSubAgent` 进程内直调 `OneWeb`（零子进程开销）。
+- **单问自动降级 + 并发多问**：支持按优先级自动切换，也支持 `--all` / `--fanout` 将同一问题并发派发给多家或全部 10 家 AI 并自动落盘各家 `.md` 与 `summary.json`。
+- **额度冷却记忆**：自动解析页面中的中/英文额度重置时间与限额弹窗（如 Claude 重置时刻、Kimi 5 小时付费墙、MiniMax 无可用套餐），持久化至 `quota-cooldowns.json`，冷却期内 **0 标签页 / ~0 ms 秒跳过**，到期或恢复后自动解冻。
+- **前端抗改版自愈**：内置 SSR→ProseMirror 水合重绑、Shadow-DOM 穿透识别、几何弹窗过滤、停止按钮防误触、DOM-DIFF 容器自愈、KaTeX 公式还原、`beforeunload` 自动放行与文件上传就绪等待。
+- **CDP 自动探测**：默认探测 `127.0.0.1:9222`，在 `slirp4netns` / `agy-tun` 隔离网络命名空间内自动回退至宿主机映射 `10.0.2.2:9222`。
+
+---
+
+## Skills 概览
+
+| Skill | 模式 | 核心职责 | 典型场景 |
+| :--- | :--- | :--- | :--- |
+| **AgentChat-OneWeb** | 自动降级 / 并发多问 | 10 家网页 AI 统一桥接，支持自动降级单问、`--all`/`--fanout` 并发多问、`--files` 传附件与额度冷却管理 | 日常提问、多 AI 方案评审、文件/图片分析 |
+| **AgentChat-WebSubAgent** | 串行 6 步管道 | 进程内直调 `OneWeb`：规划 → `--search`（Kimi→Qwen）→ `--reason`（Gemini→ChatGPT→Claude）→ 合成 → `--review`（ChatGPT→Claude→Qwen）→ 修复 | 深度调研、架构设计、代码/方案审校 |
+
+> 原 `AgentChat-IndependentTasks`、`mcp-server` 与旧辅助脚本已归档至 `archive/`，日常并发多问统一由 `AgentChat-OneWeb --all` / `--fanout` 承担。
+
+---
+
+## 架构示意
 
 ![AgentChat Architecture](1.png)
 
-## 🚀 Quick Start（5 分钟）
+---
 
-### 1. 安装
+## 快速开始
+
+### 1. 安装依赖
 
 ```bash
 git clone https://github.com/ziwang-Physics/AgentChat.git && cd AgentChat
-
-# Python 依赖（Chrome daemon — 使用系统 Chrome，不需要 Playwright Chromium）
-pip3 install playwright websocket-client
-
-# Node.js 依赖（AI bridge — 根目录统一管理 + OneWeb skill）
 npm install
 (cd skills/AgentChat-OneWeb && npm install)
+pip3 install playwright websocket-client   # 仅 Linux Chrome 守护进程需要
 ```
 
-### 2. 配置 & 启动
+### 2. 配置并启动调试 Chrome
 
 ```bash
-cp .env.example .env           # 按需修改代理地址
-bash scripts/setup.sh          # 环境检查
-bash scripts/start-chrome-debug.sh  # 启动 Chrome daemon
+cp .env.example .env                 # 配置 CHROMIUM_PATH、PROXY_SERVER 等
+bash scripts/setup.sh                # 检查本机环境
+bash scripts/start-chrome-debug.sh   # 启动带持久化登录态的调试 Chrome（默认端口 9222）
 ```
 
-### 3. 使用场景
+在打开的 Chrome 窗口中手动登录需要使用的网页 AI（Cookie 持久化保存在 `CHROME_PROFILE`，只需登录一次）。
+
+### 3. 常用命令
 
 ```bash
-# 单 prompt 高可用 — 自动 fallback
-/AgentChat-OneWeb 帮我写Python脚本/根据文字生成视频
+# 1) 自动降级单问（支持 stdin 长文本与特殊字符）
+node skills/AgentChat-OneWeb/index.js <<'EOF'
+请对比周期性 RPA+SOSEX 与 FN-DMC 在金属表面势垒计算中的主要误差来源。
+EOF
 
-# 8 路并发 — 大量高独立性任务
-/AgentChat-IndependentTasks 高独立性的多个任务：根据我的任务调用8个ai生成8个脚本/8个视频
+# 2) 并发多问（一次并发询问全部或指定多家 AI，自动保存各家 .md 与 summary.json）
+node skills/AgentChat-OneWeb/index.js --all --timeout=180 --out-dir=/home/wangzi/tmp/multi-ai <<'EOF'
+请对以下方案给出独立评审意见：...
+EOF
+node skills/AgentChat-OneWeb/index.js --only=chatgpt,deepseek,chatglm,qwen --fanout "一句话对比 TCP 与 UDP 的代价"
 
-# 串行深度管道 — 规划→搜索→推理→合成→审查→修复
-/AgentChat-WebSubAgent 帮我设计一个高并发消息队列的架构方案
+# 3) 定向单家 / 附带本地文件或图片 / 保存生成图
+node skills/AgentChat-OneWeb/index.js --only=deepseek --single "解释热力学第二定律"
+node skills/AgentChat-OneWeb/index.js --only=chatgpt --single --files=/abs/path/data.csv "读取附件并计算差值"
+
+# 4) 串行研究与审校管道（WebSubAgent）
+node skills/AgentChat-WebSubAgent/index.js --search --timeout=180 "检索 2026 年 Typst 最新特性"
+node skills/AgentChat-WebSubAgent/index.js --reason --timeout=240 "推导该热力学边界条件"
+node skills/AgentChat-WebSubAgent/index.js --review --timeout=180 "严格审校以下实现是否存在竞态：..."
+
+# 5) 诊断、测试与额度冷却管理
+node skills/AgentChat-OneWeb/index.js --doctor               # 检查 CDP 连通性（自动识别 10.0.2.2）
+node skills/AgentChat-OneWeb/index.js --smoke                # 4 路并行冒烟测试
+node skills/AgentChat-OneWeb/index.js --cooldowns            # 查看当前冷却中的提供商
+node skills/AgentChat-OneWeb/index.js --clear-cooldown=all   # 手动清零冷却（支持单家或 all）
+node test/run.js                                             # 运行核心单元测试
 ```
-
-## 🧠 Claude Code Integration
-
-本项目是 Claude Code 原生 skill 集合。每个 skill 目录包含：
-
-| 文件 | 面向 | 职责 |
-|------|------|------|
-| `SKILL.md` | 🤖 **AI（Claude Code）** | 操作指南、触发条件、执行步骤 |
-| `index.js` | ⚙️ **Runtime** | Playwright/CDP 实现 |
-| `README.md`（本文件） | 👤 **人类开发者** | 项目介绍、安装、使用 |
-
-> 通过 symlink 将 `skills/` 目录链接到 `~/.claude/skills/`，Claude Code 即可自主调度这些免费资源。
 
 ---
 
-### 环境诊断
+## Agent 集成（Claude Code / Antigravity）
+
+每个 Skill 目录包含机器可读的 `SKILL.md` 与可执行入口 `index.js`：
 
 ```bash
-node skills/AgentChat-OneWeb/index.js --smoke     # 遍历 8 个 provider
-node skills/AgentChat-OneWeb/index.js --doctor    # CDP 端口连通性检查
-node skills/AgentChat-IndependentTasks/index.js --smoke    # 并行编排环境检查
-node skills/AgentChat-WebSubAgent/index.js --doctor    # 串行管道环境检查
+ln -s /path/to/AgentChat/skills/AgentChat-OneWeb ~/.claude/skills/AgentChat-OneWeb
+ln -s /path/to/AgentChat/skills/AgentChat-WebSubAgent ~/.claude/skills/AgentChat-WebSubAgent
 ```
+
+> 网页 AI 无法读取本机文件路径；调用前需先读取本地文件并将关键上下文写入 prompt。
 
 ---
 
-## 📁 目录结构
+## 支持的 10 家网页 AI
 
-```
+默认降级优先级按以下顺序排列（可通过 `--only` / `--exclude` 自定义）：
+
+| 优先级 | Provider | 入口地址 | 说明 |
+| :---: | :--- | :--- | :--- |
+| 1 | **Gemini** | `https://gemini.google.com/u/0/app` | 支持模型与思考等级切换（`AGENTCHAT_GEMINI_MODEL`） |
+| 2 | **ChatGPT** | `https://chatgpt.com/` | 完整保留 KaTeX 公式，支持文件/图片上传 |
+| 3 | **Claude** | `https://claude.ai/` | 自动解析免费消息重置时刻入冷却 |
+| 4 | **Qwen** | `https://www.qianwen.com/?source=tongyigw` | 优先抽取纯净 Markdown 正文 |
+| 5 | **Kimi** | `https://www.kimi.com/` | 自动切快速模式、关深度思考，拦截 5 h 限额弹窗 |
+| 6 | **MiniMax** | `https://agent.minimaxi.com/` | 兼容 `agent.minimax.cn` 自动跳转 |
+| 7 | **ChatGLM** | `https://chatglm.cn/` | 智谱清言新版入口，自动清理思考前缀 |
+| 8 | **Doubao** | `https://www.doubao.com/chat/` | 适配 TipTap/ProseMirror 编辑器与未登录检测 |
+| 9 | **MiMo** | `https://mimo.mi.com/studio/#/c` | 兼容新旧域名，自动新建对话 |
+| 10 | **DeepSeek** | `https://chat.deepseek.com/` | 支持深度思考状态保持与完整抽取 |
+
+---
+
+## 目录结构
+
+```text
 AgentChat/
-├── .env.example                         # 配置模板
-├── .gitignore
-├── LICENSE                              # MIT
-├── package.json                         # 根依赖（playwright-core，共享 lib 使用）
-├── README.md                            # 👤 人类文档
-├── 1.png                                # 架构图
-├── scripts/
-│   ├── setup.sh / setup.bat             # 环境一键检查
-│   ├── start-chrome-debug.sh            # Chrome CDP daemon（idempotent, Linux）
-│   ├── start-chrome-debug.py            # Python daemon v3 — 事件驱动 Chrome 生命周期管理
-│   ├── start-chrome.ps1                 # Windows PowerShell 启动
-│   └── connect-gemini.sh / .ps1         # 一键连接 Gemini
+├── .env.example                       # 环境变量模板
+├── package.json                       # 根依赖（playwright-core 等）
+├── README.md                          # 项目文档
+├── 1.png                              # 架构示意图
+├── test/run.js                        # 单元测试入口
+├── scripts/                           # Chrome 守护进程与环境初始化脚本
+├── archive/                           # 归档的历史模块（IndependentTasks / mcp-server / 旧脚本）
 └── skills/
-    ├── lib/                               # 🔗 共享库（零代码重复的核心）
-    │   ├── execute.js                     #   统一子进程执行器（callProvider / runChain）
-    │   ├── providerFactory.js             #   10-step config-driven pipeline
-    │   ├── errors.js                      #   ProviderError + 管道阶段追踪
-    │   ├── cdp.js                         #   CDP 连接 + 重试 + doctor
-    │   ├── terminal.js                    #   终端 spinner + 计时器
-    │   ├── telemetry.js                   #   遥测日志轮转
-    │   ├── locks.js                       #   文件锁（mkdir 原子性，provider 互斥）
-    │   ├── geminiModelSwitch.js           #   Gemini Pro Extended / Flash 模型切换
-    │   ├── prompts.js                     #   DAG 拆解 prompt 模板
-    │   └── providers/
-    │       ├── chain.js                   #   Provider 优先级链（单一真相源）
-    │       └── adapters/                  #   8 个 provider config（"单源真相"）
-    │           ├── gemini.js              #     Pro Extended + bursty 检测 + safety 过滤
-    │           ├── chatgpt.js             #     3-tier 输入 + React send-btn 验证
-    │           ├── claude.js              #     ProseMirror + Thinking 占位符过滤
-    │           ├── qwen.js                #     React SPA + stop-btn detached
-    │           ├── kimi.js                #     新建会话 + 自适应稳定性窗口
-    │           ├── minimax.js             #     TipTap 异步挂载
-    │           ├── mimo.js                #     DOM 遍历 send button
-    │           └── deepseek.js            #     标准管线
-    ├── AgentChat-OneWeb/           # 8-Provider Fallback Chain
-    │   ├── SKILL.md                     # 🤖 AI 操作指南
-    │   ├── index.js                     # 编排入口（~530 行，零 provider 代码）
-    │   ├── CHANGELOG.md                 # 变更日志
-    │   ├── package.json
-    │   └── data/                        # 遥测数据
-    ├── AgentChat-IndependentTasks/          # 并行编排器（DAG + 波次调度 + 证据仲裁）
-    │   ├── SKILL.md                     # 🤖 AI 操作指南 + 角色分工
-    │   └── index.js                     # 薄编排器（~710 行，零 provider 代码）
-    └── AgentChat-WebSubAgent/           # 串行 6 步管道
-        ├── SKILL.md                     # 🤖 AI 操作指南
-        └── index.js                     # 管道 helper（~160 行，零 provider 代码）
+    ├── lib/
+    │   ├── cdp.js                     # CDP 探测（127.0.0.1 → 10.0.2.2）与连接重试
+    │   ├── cooldown.js                # 额度重置时间解析与冷却持久化
+    │   ├── providers.js               # 10 家 AI 单源配置与轻量站点 hook
+    │   ├── engine.js                  # 抗改版自动化内核（输入/上传/发送/DOM-DIFF/提取/锁/回执）
+    │   └── test/test_core.js          # 核心回归单元测试
+    ├── AgentChat-OneWeb/
+    │   ├── SKILL.md                   # AI 调用契约
+    │   ├── index.js                   # 单问降级 / 并发多问 CLI 与进程内 API
+    │   └── data/                      # 运行回执与 quota-cooldowns.json
+    └── AgentChat-WebSubAgent/
+        ├── SKILL.md                   # 6 步串行管道契约
+        └── index.js                   # 进程内直调 OneWeb 的串行管道 CLI
 ```
 
 ---
 
 <details>
-<summary>🔧 环境要求 & 配置详解</summary>
+<summary>环境变量与故障排查</summary>
 
-### 依赖
-
-| 依赖 | 安装 |
-|------|------|
-| **Node.js 18+** | [nodejs.org](https://nodejs.org/) |
-| Python 3.8+ | 系统自带 |
-| Playwright (Python) | `pip3 install playwright`（daemon 用其 API 启动系统 Chrome） |
-| websocket-client | `pip3 install websocket-client` |
-| playwright-core (npm) | 根目录 `npm install`（共享 lib 依赖） |
-
-### 配置变量（`.env`）
+### 常用环境变量
 
 | 变量 | 默认值 | 说明 |
-|------|--------|------|
-| `CDP_PORT` | `9222` | Chrome DevTools Protocol 端口 |
-| `PROXY_SERVER` | `http://127.0.0.1:7897` | 代理地址（中国大陆**必须**） |
-| `CHROME_PROFILE` | `~/.chrome-debug-profile` | Chrome 持久化 Profile |
-| `CHROMIUM_PATH` | 无（必须手动设置） | 系统 Chrome 可执行文件路径 |
-| `LOG_FILE` | `/tmp/chrome-debug.log` | 诊断日志 |
+| :--- | :--- | :--- |
+| `CDP_HOST` / `CDP_PORT` | 自动探测 / `9222` | 指定调试 Chrome 地址（默认先测 `127.0.0.1`，`slirp4netns` 下自动切 `10.0.2.2`） |
+| `CHROMIUM_PATH` | 无 | 系统 Chrome 可执行文件路径（不要使用 Playwright 自带 Chromium） |
+| `CHROME_PROFILE` | `~/.chrome-debug-profile` | 持久化登录态目录 |
+| `PROXY_SERVER` | `http://127.0.0.1:7897` | Chrome 启动代理（访问海外 AI 时配置） |
+| `AGENTCHAT_IGNORE_COOLDOWN` | `0` | 设为 `1` 可单次忽略额度冷却强制请求 |
+| `AGENTCHAT_GEMINI_MODEL` | `gemini4` | Gemini 目标模型（`gemini4` / `pro` / `flash`） |
+| `AGENTCHAT_KIMI_KEEP_DEEPTHINK` | `0` | 设为 `1` 保留 Kimi 深度思考不自动关闭 |
 
-### 🔐 AI 网页登录
+### 常见问题
 
-首次使用前，在 Chrome 中手动登录以下 AI 网页（登录态保存在 `CHROME_PROFILE`，只需一次）：
+| 症状 | 原因 | 处理方式 |
+| :--- | :--- | :--- |
+| `Chrome CDP NOT reachable` | 调试 Chrome 未启动或端口不一致 | 启动 `bash scripts/start-chrome-debug.sh` 或显式设置 `CDP_HOST` / `CDP_PORT` |
+| 返回退出码 `2`（`auth`） | 登录态过期或出现滑块/人机验证 | 在可见 Chrome 窗口中手动登录或通过验证（本工具不绕过人机验证） |
+| 返回退出码 `5`（`quota`） | 命中额度或仍在冷却记忆中 | 用 `--cooldowns` 查看解冻时间；换号/充值后用 `--clear-cooldown=<key>` 清零 |
+| `MODULE_NOT_FOUND: playwright-core` | Node 依赖未安装 | 在仓库根目录执行 `npm install` |
 
-| AI | 登录地址 | 账号类型 |
-|----|---------|---------|
-| Gemini | gemini.google.com/u/0/app | Google 账号（免登录仅 Flash 模型） |
-| ChatGPT | chatgpt.com | OpenAI 账号 |
-| Claude | claude.ai | Anthropic 账号 |
-| Qwen | www.qianwen.com | 阿里云/淘宝 |
-| Kimi | kimi.moonshot.cn | 微信/手机号 |
-| MiniMax | agent.minimaxi.com | 手机号 |
-| MiMo | aistudio.xiaomimimo.com | 小米账号 |
-| DeepSeek | chat.deepseek.com | 微信/手机号 |
-
-也可以将账号密码写入环境变量交给 Agent 自动登录（`.env.example`提供示例）。
-</details>
-
-<details>
-<summary>🇨🇳 中国网络环境特别说明</summary>
-
-GFW 会阻断 Chrome 启动时向 Google 云端发起的 SSL 请求，导致 Chrome 进入 **fail-safe 模式**（Gemini tab 显示 `about:blank`）。
-
-**必须做的**：
-- `.env` 中 `PROXY_SERVER` 配置正确的 HTTP/SOCKS5 代理
-- **严禁使用 VLESS Reality** — TLS spoofing 与 Chrome BoringSSL 冲突
-
-**如果仍然 `about:blank`**：
-```bash
-pkill -9 chrome && bash scripts/start-chrome-debug.sh
-```
-
-详见 `skills/AgentChat-OneWeb/SKILL.md` → 各 Provider 实现说明。
-</details>
-
-<details>
-<summary>🛠️ 故障排查</summary>
-
-| 症状 | 原因 | 修复 |
-|------|------|------|
-| Gemini tab `about:blank` | Chrome 3-layer fail-safe | `pkill -9 chrome && bash scripts/start-chrome-debug.sh` |
-| `ERR_BLOCKED_BY_CLIENT` | Safe Browsing | 检查 flags 含 `--disable-features=OptimizationHints` |
-| SSL `net_error -100` | GFW RST 或 Reality TLS 冲突 | 用 HTTP/SOCKS5 代理，不用 VLESS Reality |
-| `MODULE_NOT_FOUND: playwright-core` | npm 依赖未安装 | 根目录 `npm install` |
-
-### 手动管理
-
-```bash
-# 查看 daemon 状态
-curl -s http://127.0.0.1:9222/json/list | python3 -c "
-import json,sys
-[print(f'{p[\"title\"]} | {p[\"url\"]}') for p in json.load(sys.stdin) if p.get('type')=='page']
-"
-
-# 查看日志
-cat /tmp/chrome-debug.log
-
-# 完全重启
-pkill -9 -f "start-chrome-debug.py" && pkill -9 chrome
-sleep 2 && bash scripts/start-chrome-debug.sh
-```
 </details>
 
 ---
 
-## 🤝 Contributing
+## Contributing & License
 
-欢迎提 Issue 和 PR。新增 provider 请在 `lib/providers/adapters/` 中添加 adapter config（参考现有 8 个），编排层改动请保持 `IndependentTasks` 的零 provider 代码原则。
-
----
-
-## 📜 License
+欢迎提交 Issue 和 PR。新增或调整提供商只需修改单源配置 `skills/lib/providers.js`，改动后运行 `node test/run.js` 验证回归通过。
 
 MIT © [ziwang-Physics](https://github.com/ziwang-Physics)

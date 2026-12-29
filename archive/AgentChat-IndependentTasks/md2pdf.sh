@@ -21,6 +21,21 @@ md="${1:?usage: md2pdf.sh <input.md> <output.pdf> [header-title]}"
 pdf="${2:?usage: md2pdf.sh <input.md> <output.pdf> [header-title]}"
 header_title="${3:-Solutions}"
 
+# Header text is inserted into a Typst content block below. Escape markup
+# delimiters so titles such as "Solutions [v2]" remain ordinary text.
+escape_typst_content() {
+  local s="$1" out="" ch i
+  for ((i = 0; i < ${#s}; i++)); do
+    ch="${s:i:1}"
+    case "$ch" in
+      \\|'#'|'$'|'*'|'_'|'['|']'|'<'|'>'|'@') out+="\\$ch" ;;
+      *) out+="$ch" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+header_typst="$(escape_typst_content "$header_title")"
+
 # ── 语义抽查门（Issue: SKILL.md 的语义抽查步骤曾被直接跳过）──────────
 # 当 AGENTCHAT_VALIDATED_DIR 指向 validate_answers.js 的 --out 目录时（本 skill
 # 工作流强制设置），要求 semantic_check.json 存在且所有 verdict 均为 MATCH。
@@ -72,7 +87,7 @@ typ="$workdir/doc.typ"
 #set page(
   paper: "a4",
   margin: (x: 2cm, y: 2.5cm),
-  header: align(right, text(size: 7pt, fill: gray)[${header_title}]),
+  header: align(right, text(size: 7pt, fill: gray)[${header_typst}]),
   // Typst 0.11+: counter(...).display() 必须处于 context
   footer: context align(center, text(size: 7pt, fill: gray)[#counter(page).display()]),
 )
