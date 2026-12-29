@@ -26,7 +26,7 @@
 | **AgentChat-OneWeb** | 自动降级 / 并发多问 | 10 家网页 AI 统一桥接，支持自动降级单问、`--all`/`--fanout` 并发多问、`--files` 传附件与额度冷却管理 | 日常提问、多 AI 方案评审、文件/图片分析 |
 | **AgentChat-WebSubAgent** | 串行 6 步管道 | 进程内直调 `OneWeb`：规划 → `--search`（Kimi→Qwen）→ `--reason`（Gemini→ChatGPT→Claude）→ 合成 → `--review`（ChatGPT→Claude→Qwen）→ 修复 | 深度调研、架构设计、代码/方案审校 |
 
-> 原 `AgentChat-IndependentTasks`、`mcp-server` 与旧辅助脚本已归档至 `archive/`，日常并发多问统一由 `AgentChat-OneWeb --all` / `--fanout` 承担。
+> 原 `AgentChat-IndependentTasks` 与 `mcp-server` 已随极简重构移除（保留在 Git 历史中），日常并发多问统一由 `AgentChat-OneWeb --all` / `--fanout` 承担。
 
 ---
 
@@ -132,7 +132,6 @@ AgentChat/
 ├── 1.png                              # 架构示意图
 ├── test/run.js                        # 单元测试入口
 ├── scripts/                           # Chrome 守护进程与环境初始化脚本
-├── archive/                           # 归档的历史模块（IndependentTasks / mcp-server / 旧脚本）
 └── skills/
     ├── lib/
     │   ├── cdp.js                     # CDP 探测（127.0.0.1 → 10.0.2.2）与连接重试
